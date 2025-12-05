@@ -1,0 +1,7 @@
+body { font-family: system-ui, Arial, sans-serif; margin: 0; }
+h1 { font-size: 24px; }
+/* Avoid text/icon overlap in side navigation */
+.layui-nav-tree .layui-nav-item > a { padding-right: 24px; }
+.layui-nav-tree .layui-nav-item > a .layui-nav-more { right: 10px; }
+/* Align logo image and text neatly */
+.layui-logo { display: flex; align-items: center; gap: 8px; }

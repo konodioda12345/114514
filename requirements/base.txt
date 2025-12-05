@@ -1,0 +1,8 @@
+Flask
+Flask-Migrate
+SQLAlchemy
+python-dotenv
+Flask-Login
+Pillow
+requests
+beautifulsoup4

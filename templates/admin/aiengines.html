@@ -1,0 +1,101 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="layui-card">
+  <div class="layui-card-header">AI引擎管理</div>
+  <div class="layui-card-body">
+    <div class="layui-form" style="margin-bottom:12px;display:flex;gap:12px;align-items:center;">
+      <div class="layui-input-inline" style="width:280px;">
+        <input type="text" id="kw" placeholder="按服务商或模型搜索" autocomplete="off" class="layui-input" />
+      </div>
+      <button class="layui-btn" id="btnSearch">搜索</button>
+      <button class="layui-btn layui-btn-normal" id="btnAdd">新增引擎</button>
+    </div>
+    <div class="layui-row layui-col-space15" id="grid"></div>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+layui.use(['layer','form'], function(){
+  var layer = layui.layer, form = layui.form;
+  function cardHtml(it){
+    var badge = it.enabled ? '<span class="layui-badge layui-bg-green">启用</span>' : '<span class="layui-badge">停用</span>';
+    var url = it.api_url || '';
+    var dom = (function(){ try{ var u = new URL(url); return u.hostname; }catch(e){ return url; } })();
+    return `
+    <div class="layui-col-md3">
+      <div class="layui-card">
+        <div class="layui-card-header">${it.provider} · ${it.model_name} ${badge}</div>
+        <div class="layui-card-body">
+          <div class="layui-text" style="color:#666;">${dom}</div>
+          <div class="layui-text" style="color:#888;">Key: ${it.api_key_mask||''}</div>
+          <div class="layui-text" style="margin-top:6px;">${it.description||''}</div>
+          <div style="margin-top:10px;display:flex;gap:8px;">
+            <button class="layui-btn layui-btn-xs" data-id="${it.id}" data-act="edit">编辑</button>
+            <button class="layui-btn layui-btn-danger layui-btn-xs" data-id="${it.id}" data-act="del">删除</button>
+          </div>
+        </div>
+      </div>
+    </div>`;
+  }
+  function load(){
+    var kw = document.getElementById('kw').value.trim();
+    fetch('/admin/aiengines/list?keyword='+encodeURIComponent(kw)).then(r=>r.json()).then(function(res){
+      var grid = document.getElementById('grid');
+      grid.innerHTML='';
+      (res.items||[]).forEach(function(it){
+        var div = document.createElement('div'); div.innerHTML = cardHtml(it); grid.appendChild(div.firstElementChild);
+      });
+      Array.from(grid.querySelectorAll('button[data-act]')).forEach(function(b){
+        b.onclick = function(){ var id = this.getAttribute('data-id'); var act = this.getAttribute('data-act');
+          if(act==='del'){
+            layer.confirm('确认删除该引擎？', function(index){
+              fetch('/admin/aiengines/delete', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({id: Number(id)})})
+              .then(r=>r.json()).then(function(){ layer.close(index); load(); });
+            });
+          } else if(act==='edit'){
+            openEdit(Number(id));
+          }
+        };
+      });
+    });
+  }
+  function openEdit(id){
+    var init = function(cb){
+      if(!id){ return cb({provider:'', api_url:'', api_key:'', model_name:'', description:'', enabled:true}); }
+      fetch('/admin/aiengines/list').then(r=>r.json()).then(function(res){
+        var m = (res.items||[]).find(function(x){ return x.id===id; }) || {provider:'', api_url:'', api_key_mask:'', model_name:'', description:'', enabled:true};
+        cb(m);
+      });
+    };
+    init(function(d){
+      var html = `
+      <div style="padding:10px;">
+        <div class="layui-form-item"><label class="layui-form-label">服务商</label><div class="layui-input-block"><input id="f_provider" class="layui-input" value="${d.provider||''}"></div></div>
+        <div class="layui-form-item"><label class="layui-form-label">API URL</label><div class="layui-input-block"><input id="f_url" class="layui-input" value="${d.api_url||''}" placeholder="例如：https://api.openai.com/v1"></div></div>
+        <div class="layui-form-item"><label class="layui-form-label">API Key</label><div class="layui-input-block"><input id="f_key" class="layui-input" value="" placeholder="不修改则留空"></div></div>
+        <div class="layui-form-item"><label class="layui-form-label">模型名称</label><div class="layui-input-block"><input id="f_model" class="layui-input" value="${d.model_name||''}" placeholder="例如：gpt-4o-mini"></div></div>
+        <div class="layui-form-item"><label class="layui-form-label">描述</label><div class="layui-input-block"><input id="f_desc" class="layui-input" value="${d.description||''}"></div></div>
+        <div class="layui-form-item"><label class="layui-form-label">启用</label><div class="layui-input-block"><input type="checkbox" id="f_enabled" ${d.enabled?'checked':''}></div></div>
+      </div>`;
+      layer.open({ title: (id?'编辑':'新增')+'引擎', area:['640px','560px'], content: html, btn:['保存','取消'], yes:function(index){
+        var payload = {
+          id: id,
+          provider: document.getElementById('f_provider').value.trim(),
+          api_url: document.getElementById('f_url').value.trim(),
+          api_key: document.getElementById('f_key').value.trim() || undefined,
+          model_name: document.getElementById('f_model').value.trim(),
+          description: document.getElementById('f_desc').value.trim(),
+          enabled: document.getElementById('f_enabled').checked
+        };
+        fetch('/admin/aiengines/save', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(payload)})
+        .then(r=>r.json()).then(function(){ layer.close(index); load(); });
+      }});
+    });
+  }
+  document.getElementById('btnSearch').onclick = function(){ load(); };
+  document.getElementById('btnAdd').onclick = function(){ openEdit(0); };
+  load();
+});
+</script>
+{% endblock %}

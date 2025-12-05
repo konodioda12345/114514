@@ -1,0 +1,103 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>登录</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='layui-v2.13.2/layui/css/layui.css') }}" />
+    <style>
+      body { background: #4e8bd4; display: flex; align-items: center; justify-content: center; height: 100vh; }
+      .login-card { width: 360px; }
+    </style>
+  </head>
+  <body>
+    <div class="layui-card login-card">
+      <div class="layui-card-header">用户登录</div>
+      <div class="layui-card-body">
+        {% with messages = get_flashed_messages() %}
+          {% if messages %}
+            <div class="layui-panel" style="margin-bottom:10px;">
+              <div class="layui-text" style="padding:10px;">{{ messages[0] }}</div>
+            </div>
+          {% endif %}
+        {% endwith %}
+        <div class="layui-tab" lay-filter="authTab">
+          <ul class="layui-tab-title">
+            <li class="layui-this">登录</li>
+            <li>注册</li>
+          </ul>
+          <div class="layui-tab-content">
+            <div class="layui-tab-item layui-show">
+              <form class="layui-form" method="post" action="{{ url_for('auth.login_post') }}">
+                <div class="layui-form-item">
+                  <label class="layui-form-label">用户名</label>
+                  <div class="layui-input-block">
+                    <input type="text" name="username" required lay-verify="required" placeholder="请输入用户名" autocomplete="off" class="layui-input" />
+                  </div>
+                </div>
+                <div class="layui-form-item">
+                  <label class="layui-form-label">密码</label>
+                  <div class="layui-input-block">
+                    <div class="layui-input-suffix">
+                      <i class="layui-icon" id="togglePwd" style="cursor:pointer;">&#xe673;</i>
+                    </div>
+                    <input type="password" id="pwd" name="password" required lay-verify="required" placeholder="请输入密码" autocomplete="off" class="layui-input" />
+                  </div>
+                </div>
+                <div class="layui-form-item">
+                  <div class="layui-input-block">
+                    <input type="checkbox" name="remember" title="记住我" />
+                  </div>
+                </div>
+                <div class="layui-form-item">
+                  <div class="layui-input-block">
+                    <button class="layui-btn layui-btn-fluid" lay-submit>安全登录</button>
+                  </div>
+                </div>
+              </form>
+            </div>
+            <div class="layui-tab-item">
+              <form class="layui-form" method="post" action="{{ url_for('auth.register') }}">
+                <div class="layui-form-item">
+                  <label class="layui-form-label">用户名</label>
+                  <div class="layui-input-block">
+                    <input type="text" name="username" required lay-verify="required" placeholder="请输入用户名" autocomplete="off" class="layui-input" />
+                  </div>
+                </div>
+                <div class="layui-form-item">
+                  <label class="layui-form-label">密码</label>
+                  <div class="layui-input-block">
+                    <input type="password" name="password" required lay-verify="required" placeholder="请输入密码" autocomplete="off" class="layui-input" />
+                  </div>
+                </div>
+                <div class="layui-form-item">
+                  <label class="layui-form-label">确认密码</label>
+                  <div class="layui-input-block">
+                    <input type="password" name="confirm" required lay-verify="required" placeholder="请再次输入密码" autocomplete="off" class="layui-input" />
+                  </div>
+                </div>
+                <div class="layui-form-item">
+                  <div class="layui-input-block">
+                    <button class="layui-btn layui-btn-fluid" lay-submit>注册</button>
+                  </div>
+                </div>
+              </form>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <script src="{{ url_for('static', filename='layui-v2.13.2/layui/layui.js') }}"></script>
+    <script>
+      layui.use(['form','element'], function(){
+        var form = layui.form;
+        var element = layui.element;
+        var toggle = document.getElementById('togglePwd');
+        var pwd = document.getElementById('pwd');
+        toggle.addEventListener('click', function(){
+          if(pwd.type === 'password'){ pwd.type = 'text'; this.innerHTML='&#xe673;'; } else { pwd.type = 'password'; this.innerHTML='&#xe673;'; }
+        });
+      });
+    </script>
+  </body>
+ </html>

@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="layui-row layui-col-space15">
+  <div class="layui-col-md4">
+    <div class="layui-card">
+      <div class="layui-card-header">用户管理</div>
+      <div class="layui-card-body"><a class="layui-btn" href="{{ url_for('admin.users') }}">进入</a></div>
+    </div>
+  </div>
+  <div class="layui-col-md4">
+    <div class="layui-card">
+      <div class="layui-card-header">角色管理</div>
+      <div class="layui-card-body"><a class="layui-btn" href="{{ url_for('admin.roles') }}">进入</a></div>
+    </div>
+  </div>
+  <div class="layui-col-md4">
+    <div class="layui-card">
+      <div class="layui-card-header">系统设置</div>
+      <div class="layui-card-body"><a class="layui-btn" href="{{ url_for('admin.settings') }}">进入</a></div>
+    </div>
+  </div>
+  <div class="layui-col-md4">
+    <div class="layui-card">
+      <div class="layui-card-header">数据采集管理</div>
+      <div class="layui-card-body"><a class="layui-btn" href="{{ url_for('admin.collect_page') }}">进入</a></div>
+    </div>
+  </div>
+  <div class="layui-col-md4">
+    <div class="layui-card">
+      <div class="layui-card-header">数据仓库管理</div>
+      <div class="layui-card-body"><a class="layui-btn" href="{{ url_for('admin.warehouse_page') }}">进入</a></div>
+    </div>
+  </div>
+  <div class="layui-col-md4">
+    <div class="layui-card">
+      <div class="layui-card-header">采集规则库</div>
+      <div class="layui-card-body"><a class="layui-btn" href="{{ url_for('admin.rules_page') }}">进入</a></div>
+    </div>
+  </div>
+  <div class="layui-col-md4">
+    <div class="layui-card">
+      <div class="layui-card-header">AI引擎管理</div>
+      <div class="layui-card-body"><a class="layui-btn" href="{{ url_for('admin.aiengines_page') }}">进入</a></div>
+    </div>
+  </div>
+</div>
+{% endblock %}

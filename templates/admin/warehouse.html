@@ -1,0 +1,134 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="layui-card">
+  <div class="layui-card-header">数据仓库管理</div>
+  <div class="layui-card-body">
+    <div class="layui-form" style="margin-bottom:12px;display:flex;gap:12px;align-items:center;">
+      <div class="layui-input-inline" style="width:300px;">
+        <input type="text" id="q" placeholder="按标题或关键字搜索" autocomplete="off" class="layui-input" />
+      </div>
+      <div class="layui-input-inline" style="width:200px;">
+        <input type="text" id="src" placeholder="来源筛选（如：新华网）" autocomplete="off" class="layui-input" />
+      </div>
+      <button class="layui-btn" id="btnSearch">搜索</button>
+    </div>
+    <div style="margin-bottom:8px;">
+      <div class="layui-btn-group">
+        <button class="layui-btn layui-btn-warm" id="btnDeepBatch">批量详细采集</button>
+      </div>
+    </div>
+    <table class="layui-table" id="tbl" lay-filter="tbl"></table>
+  </div>
+  <script type="text/html" id="colCover">
+  {% raw %}
+    {{# if(d.封面){ }}
+      <img src="{{ d.封面 }}" onerror="this.src='data:image/svg+xml;utf8,<svg xmlns=\'http://www.w3.org/2000/svg\' width=\'120\' height=\'70\'><rect width=\'120\' height=\'70\' fill=\'%23eeeeee\'/><text x=\'50%\' y=\'50%\' dominant-baseline=\'middle\' text-anchor=\'middle\' fill=\'%23999999\' font-size=\'12\'>NO IMAGE</text></svg>'" style="max-width:120px;max-height:70px"/>
+    {{# } else { }}
+      <img src="data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='120' height='70'><rect width='120' height='70' fill='%23eeeeee'/><text x='50%' y='50%' dominant-baseline='middle' text-anchor='middle' fill='%23999999' font-size='12'>NO IMAGE</text></svg>" style="max-width:120px;max-height:70px"/>
+    {{# } }}
+  {% endraw %}
+  </script>
+  <script type="text/html" id="colOps">
+  {% raw %}
+    <div class="layui-btn-group">
+      <button class="layui-btn layui-btn-xs" lay-event="edit">编辑</button>
+      <button class="layui-btn layui-btn-danger layui-btn-xs" lay-event="del">删除</button>
+      <button class="layui-btn layui-btn-primary layui-btn-xs" lay-event="deep">详细采集</button>
+      <button class="layui-btn layui-btn-normal layui-btn-xs" lay-event="preview">预览</button>
+      <button class="layui-btn layui-btn-primary layui-btn-xs" lay-event="ai">AI分析</button>
+    </div>
+  {% endraw %}
+  </script>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+layui.use(['table','layer','form'], function(){
+  var table = layui.table, layer = layui.layer, form = layui.form;
+  function load(page){
+    var q = document.getElementById('q').value.trim();
+    var src = document.getElementById('src').value.trim();
+    table.render({
+      elem: '#tbl',
+      id: 'tbl',
+      url: '/admin/warehouse/list',
+      where: { keyword: (q||src), page: page||1, size: 10 },
+      page: true,
+      parseData: function(res){
+        return { code: 0, msg: '', count: res.total, data: res.items };
+      },
+      cols: [[
+        {type:'checkbox', fixed:'left', width:50},
+        {field:'id', title:'ID', width:70},
+        {field:'关键字', title:'关键字', width:140},
+        {field:'封面', title:'封面', templet:'#colCover', width:140},
+        {field:'标题', title:'标题'},
+        {field:'来源', title:'来源', width:140},
+        {field:'原始URL', title:'原文', templet:function(d){ return `<a href="${d['原始URL']||'#'}" target="_blank">打开</a>`; }, width:100},
+        {field:'深度采集', title:'深度', templet:function(d){ return d['深度采集']?'<span class="layui-badge layui-bg-green">是</span>':'<span class="layui-badge">否</span>'; }, width:90},
+        {field:'创建时间', title:'创建时间', width:160},
+        {title:'操作', toolbar:'#colOps', width:260}
+      ]]
+    });
+  }
+  load(1);
+  document.getElementById('btnSearch').addEventListener('click', function(){ load(1); });
+  document.getElementById('btnDeepBatch').addEventListener('click', function(){
+    var status = table.checkStatus('tbl');
+    var ids = (status && status.data || []).map(function(r){ return r.id; });
+    if(ids.length===0){ layer.msg('请先选择条目'); return; }
+    fetch('/admin/warehouse/deep_collect', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ids: ids})})
+    .then(r=>r.json()).then(function(s){ layer.msg('已采集 '+(s.updated||[]).length+' 条'); load(); });
+  });
+  table.on('tool(tbl)', function(obj){
+    var data = obj.data;
+    if(obj.event==='del'){
+      layer.confirm('确认删除该条目？', function(index){
+        fetch('/admin/warehouse/delete', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({id: data.id})})
+        .then(r=>r.json()).then(function(s){ layer.close(index); load(); });
+      });
+    } else if(obj.event==='edit'){
+      var html = `
+      <div style="padding:10px;">
+        <div class="layui-form-item"><label class="layui-form-label">关键字</label><div class="layui-input-block"><input id="f_keyword" class="layui-input" value="${data.keyword||''}"></div></div>
+        <div class="layui-form-item"><label class="layui-form-label">标题</label><div class="layui-input-block"><input id="f_title" class="layui-input" value="${data['标题']||''}"></div></div>
+        <div class="layui-form-item"><label class="layui-form-label">来源</label><div class="layui-input-block"><input id="f_source" class="layui-input" value="${data['来源']||''}"></div></div>
+        <div class="layui-form-item"><label class="layui-form-label">封面</label><div class="layui-input-block"><input id="f_cover" class="layui-input" value="${data['封面']||''}"></div></div>
+        <div class="layui-form-item"><label class="layui-form-label">原文链接</label><div class="layui-input-block"><input id="f_url" class="layui-input" value="${data['原始URL']||''}"></div></div>
+        <div class="layui-form-item"><label class="layui-form-label">概要</label><div class="layui-input-block"><textarea id="f_summary" class="layui-textarea">${data['概要']||''}</textarea></div></div>
+      </div>`;
+      layer.open({
+        title: '编辑条目',
+        area: ['620px','560px'],
+        content: html,
+        btn: ['保存','取消'],
+        yes: function(index){
+          var payload = {
+            keyword: document.getElementById('f_keyword').value.trim(),
+            title: document.getElementById('f_title').value.trim(),
+            source: document.getElementById('f_source').value.trim(),
+            cover_url: document.getElementById('f_cover').value.trim(),
+            original_url: document.getElementById('f_url').value.trim(),
+            summary: document.getElementById('f_summary').value.trim()
+          };
+          fetch('/admin/warehouse/update', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(Object.assign({id: data.id}, payload))})
+          .then(r=>r.json()).then(function(s){ layer.close(index); load(); });
+        }
+      });
+    } else if(obj.event==='ai'){
+      fetch('/admin/warehouse/analyze', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({id: data.id})}).then(r=>r.json()).then(function(s){ layer.msg('接口预留'); });
+    } else if(obj.event==='deep'){
+      fetch('/admin/warehouse/deep_collect', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({id: data.id})})
+      .then(r=>r.json()).then(function(s){ layer.msg('已采集 1 条'); load(); });
+    } else if(obj.event==='preview'){
+      fetch('/admin/warehouse/preview/'+data.id).then(r=>r.json()).then(function(s){
+        var html = '<div style="padding:10px;max-height:420px;overflow:auto;">'
+          + '<h3 style="margin:0 0 8px 0;">'+(s.title||'')+'</h3>'
+          + '<pre style="white-space:pre-wrap;word-break:break-word;">'+(s.content||'')+'</pre>'
+          + '</div>';
+        layer.open({ title: (s.collected?'预览（已采集）':'预览（未采集）'), area:['640px','500px'], content: html });
+      });
+    }
+  });
+</script>
+{% endblock %}

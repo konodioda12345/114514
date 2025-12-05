@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="layui-card">
+  <div class="layui-card-header">采集规则库</div>
+  <div class="layui-card-body">
+    <div class="layui-form" style="margin-bottom:12px;display:flex;gap:12px;align-items:center;">
+      <div class="layui-input-inline" style="width:300px;">
+        <input type="text" id="kw" placeholder="按站点或域名搜索" autocomplete="off" class="layui-input" />
+      </div>
+      <button class="layui-btn" id="btnSearch">搜索</button>
+      <button class="layui-btn layui-btn-normal" id="btnAdd">新增规则</button>
+    </div>
+    <table class="layui-table" id="tbl" lay-filter="tbl"></table>
+  </div>
+  <script type="text/html" id="colEnabled">
+  {% raw %}
+    {{ d.enabled ? '<span class="layui-badge layui-bg-green">启用</span>' : '<span class="layui-badge">停用</span>' }}
+  {% endraw %}
+  </script>
+  <script type="text/html" id="colOps">
+  {% raw %}
+    <div class="layui-btn-group">
+      <button class="layui-btn layui-btn-xs" lay-event="edit">编辑</button>
+      <button class="layui-btn layui-btn-danger layui-btn-xs" lay-event="del">删除</button>
+    </div>
+  {% endraw %}
+  </script>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+layui.use(['table','layer'], function(){
+  var table = layui.table, layer = layui.layer;
+  function load(page){
+    var kw = document.getElementById('kw').value.trim();
+    table.render({
+      elem: '#tbl',
+      url: '/admin/rules/list',
+      where: { keyword: kw, page: page||1, size: 10 },
+      page: true,
+      parseData: function(res){ return { code:0, msg:'', count: res.total, data: res.items }; },
+      cols: [[
+        {field:'id', title:'ID', width:70},
+        {field:'site_name', title:'站点名称', width:160},
+        {field:'domain', title:'域名', width:200},
+        {field:'title_xpath', title:'标题 XPath'},
+        {field:'content_xpath', title:'详细内容 XPath'},
+        {field:'enabled', title:'状态', templet:'#colEnabled', width:100},
+        {title:'操作', toolbar:'#colOps', width:180}
+      ]]
+    });
+  }
+  load(1);
+  document.getElementById('btnSearch').addEventListener('click', function(){ load(1); });
+  document.getElementById('btnAdd').addEventListener('click', function(){ openEdit(); });
+  function openEdit(row){
+    var data = row || {site_name:'', domain:'', title_xpath:'', content_xpath:'', headers:'', enabled:true};
+    var html = `
+    <div style="padding:10px;">
+      <div class="layui-form-item"><label class="layui-form-label">站点名称</label><div class="layui-input-block"><input id="f_site" class="layui-input" value="${data.site_name||''}"></div></div>
+      <div class="layui-form-item"><label class="layui-form-label">域名</label><div class="layui-input-block"><input id="f_domain" class="layui-input" value="${data.domain||''}" placeholder="例如: news.cn"></div></div>
+      <div class="layui-form-item"><label class="layui-form-label">标题 XPath</label><div class="layui-input-block"><input id="f_tx" class="layui-input" value="${data.title_xpath||''}" placeholder="例如: //h1"></div></div>
+      <div class="layui-form-item"><label class="layui-form-label">详细内容 XPath</label><div class="layui-input-block"><input id="f_cx" class="layui-input" value="${data.content_xpath||''}" placeholder="例如: //article//p"></div></div>
+      <div class="layui-form-item"><label class="layui-form-label">Request Headers</label><div class="layui-input-block"><textarea id="f_hdr" class="layui-textarea" placeholder="JSON 或按行 Key: Value">${data.headers||''}</textarea></div></div>
+      <div class="layui-form-item"><label class="layui-form-label">启用</label><div class="layui-input-block"><input type="checkbox" id="f_enabled" ${data.enabled?'checked':''}></div></div>
+    </div>`;
+    layer.open({
+      title: (row?'编辑':'新增')+'规则',
+      area: ['640px','580px'],
+      content: html,
+      btn: ['保存','取消'],
+      yes: function(index){
+        var payload = {
+          id: row && row.id,
+          site_name: document.getElementById('f_site').value.trim(),
+          domain: document.getElementById('f_domain').value.trim(),
+          title_xpath: document.getElementById('f_tx').value.trim(),
+          content_xpath: document.getElementById('f_cx').value.trim(),
+          headers: document.getElementById('f_hdr').value.trim(),
+          enabled: document.getElementById('f_enabled').checked
+        };
+        fetch('/admin/rules/save', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(payload)})
+        .then(r=>r.json()).then(function(s){ layer.close(index); load(); });
+      }
+    });
+  }
+  table.on('tool(tbl)', function(obj){
+    var d = obj.data;
+    if(obj.event==='edit'){
+      openEdit(d);
+    } else if(obj.event==='del'){
+      layer.confirm('确认删除该规则？', function(index){
+        fetch('/admin/rules/delete', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({id: d.id})})
+        .then(r=>r.json()).then(function(s){ layer.close(index); load(); });
+      });
+    }
+  });
+});
+</script>
+{% endblock %}

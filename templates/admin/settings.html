@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block content %}
+<form class="layui-form" method="post" action="{{ url_for('admin.settings_save') }}">
+  <div class="layui-form-item">
+    <label class="layui-form-label">应用名称</label>
+    <div class="layui-input-block">
+      <input type="text" name="app_name" value="{{ s.app_name if s else '' }}" class="layui-input" />
+    </div>
+  </div>
+  <div class="layui-form-item">
+    <label class="layui-form-label">LOGO URL</label>
+    <div class="layui-input-block">
+      <input type="text" name="logo_url" value="{{ s.logo_url if s else '' }}" class="layui-input" />
+    </div>
+  </div>
+  <div class="layui-form-item">
+    <div class="layui-input-block">
+      <button class="layui-btn" lay-submit>保存</button>
+    </div>
+  </div>
+</form>
+{% endblock %}

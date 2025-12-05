@@ -1,0 +1,142 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="layui-card">
+  <div class="layui-card-header">数据采集管理</div>
+        <div class="layui-card-body">
+          <div class="layui-form">
+            <div class="layui-form-item">
+              <label class="layui-form-label">关键字</label>
+              <div class="layui-input-inline" style="width:380px;">
+                <input type="text" id="kw" placeholder="请输入采集关键字或需求" autocomplete="off" class="layui-input" />
+              </div>
+              <div class="layui-input-inline" style="width:180px;">
+                <select id="source" class="layui-select">
+                  <option value="baidu" selected>百度新闻</option>
+                  <option value="xinhua">新华网四川要闻</option>
+                </select>
+              </div>
+              <div class="layui-form-mid">
+                <button class="layui-btn" id="btnStart">采集</button>
+              </div>
+            </div>
+            <div class="layui-form-item">
+        <div class="layui-progress" lay-showPercent="yes" lay-filter="prog" id="prog">
+          <div class="layui-progress-bar" lay-percent="0%"></div>
+        </div>
+      </div>
+      <div class="layui-form-item">
+        <button class="layui-btn layui-btn-normal" id="btnSaveSel">保存选中</button>
+      </div>
+    </div>
+    <div class="layui-row layui-col-space15" id="grid"></div>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+layui.use(['element','layer','form'], function(){
+  var element = layui.element;
+  var layer = layui.layer;
+  var form = layui.form;
+  var jobId = null;
+  var items = [];
+  var defaultCover = 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="240" height="140"><rect width="240" height="140" fill="%23f3f3f3"/><rect x="70" y="35" width="100" height="70" rx="8" ry="8" fill="%23e0e0e0"/><circle cx="120" cy="60" r="10" fill="%23cccccc"/><rect x="85" y="75" width="70" height="8" fill="%23cccccc"/><text x="50%" y="125" dominant-baseline="middle" text-anchor="middle" fill="%23999999" font-size="14">暂无图片</text></svg>';
+  function setProgress(p){
+    element.progress('prog', p + '%');
+  }
+  function render(){
+    var grid = document.getElementById('grid');
+    grid.innerHTML = '';
+    items.forEach(function(it, idx){
+      var html = `
+      <div class="layui-col-md3">
+        <div class="layui-card">
+          <div class="layui-card-body">
+            <div style="height:140px;display:flex;align-items:center;justify-content:center;background:#f8f8f8;border-radius:4px;overflow:hidden;">
+              ${it['封面'] ? `<a href="${it['原始URL']}" target="_blank"><img src="${it['封面']||''}" onerror="this.src='${defaultCover}'" style="max-width:100%;max-height:140px;"/></a>` : `<a href="${it['原始URL']}" target="_blank"><img src="${defaultCover}" style="max-width:100%;max-height:140px;"/></a>`}
+            </div>
+            <div class="layui-text" style="margin-top:8px;">${it['标题'] || ''}</div>
+            <div class="layui-text" style="color:#888;">${it['来源'] || ''}</div>
+            <div style="margin-top:8px;display:flex;gap:8px;align-items:center;">
+              <input type="checkbox" class="sel" data-idx="${idx}" title="选择" />
+              <button class="layui-btn layui-btn-sm" data-idx="${idx}" data-action="deep">深度采集</button>
+              <button class="layui-btn layui-btn-primary layui-btn-sm" data-idx="${idx}" data-action="save-deep">保存详细</button>
+              <span class="layui-badge ${it['深度采集']?'layui-bg-green':'layui-bg-gray'}">${it['深度采集']?'已深度':'未深度'}</span>
+            </div>
+          </div>
+        </div>
+      </div>`;
+      var div = document.createElement('div');
+      div.innerHTML = html;
+      Array.from(div.querySelectorAll('button')).forEach(function(b){
+        b.addEventListener('click', function(){
+          var i = parseInt(this.getAttribute('data-idx'));
+          var itx = items[i];
+          var action = this.getAttribute('data-action');
+          if(action==='deep'){
+            fetch('/admin/collect/deep', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({url: itx['原始URL']})})
+            .then(r=>r.json()).then(function(d){
+              if(d && d.deep_data){ 
+                itx['深度采集'] = true; 
+                itx['深度数据'] = d.deep_data; 
+                render(); 
+                var content = '<pre style="white-space:pre-wrap;word-break:break-word;">'+(JSON.stringify(d.deep_data, null, 2))+'</pre>';
+                var kw = document.getElementById('kw').value.trim();
+                layer.open({
+                  title: '深度采集详情',
+                  area: ['600px','420px'],
+                  content: content,
+                  btn: ['保存详细','关闭'],
+                  yes: function(index){
+                    fetch('/admin/collect/save_deep', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({keyword: kw, item: itx, deep_data: d.deep_data})})
+                    .then(r=>r.json()).then(function(s){ layer.msg('详细已保存'); layer.close(index); });
+                  }
+                });
+              }
+            });
+          } else if(action==='save-deep'){
+            var kw = document.getElementById('kw').value.trim();
+            if(itx['深度数据']){
+              fetch('/admin/collect/save_deep', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({keyword: kw, item: itx, deep_data: itx['深度数据']})})
+              .then(r=>r.json()).then(function(s){ layer.msg('详细已保存'); });
+            } else {
+              layer.msg('请先执行深度采集');
+            }
+          }
+        });
+      });
+      grid.appendChild(div.firstElementChild);
+    });
+    layui.form.render();
+  }
+  function poll(){
+    if(!jobId) return;
+    fetch('/admin/collect/status?job_id='+jobId).then(r=>r.json()).then(function(s){
+      setProgress(s.percent||0);
+      if(s.done){
+        fetch('/admin/collect/result?job_id='+jobId).then(r=>r.json()).then(function(data){ items = data.items||[]; render(); });
+        jobId = null;
+      } else {
+        setTimeout(poll, 800);
+      }
+    });
+  }
+  document.getElementById('btnStart').addEventListener('click', function(){
+    var kw = document.getElementById('kw').value.trim();
+    var src = document.getElementById('source').value;
+    if(!kw) return;
+    setProgress(0);
+    fetch('/admin/collect/start', {method:'POST', headers:{'Content-Type':'application/x-www-form-urlencoded'}, body:'q='+encodeURIComponent(kw)+'&src='+encodeURIComponent(src)})
+    .then(r=>r.json()).then(function(d){ jobId = d.job_id; poll(); });
+  });
+  form.render();
+  document.getElementById('btnSaveSel').addEventListener('click', function(){
+    var kw = document.getElementById('kw').value.trim();
+    var selects = Array.from(document.querySelectorAll('.sel')).filter(function(c){ return c.checked; }).map(function(c){ return items[parseInt(c.getAttribute('data-idx'))]; });
+    if(selects.length===0) return;
+    fetch('/admin/collect/save', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({keyword: kw, items: selects})})
+    .then(r=>r.json()).then(function(d){ layer.msg('已保存 '+(d.saved||[]).length+' 条'); });
+  });
+});
+</script>
+{% endblock %}
